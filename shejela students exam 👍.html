@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shejela Exam Portal</title>
+    <script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f4f7f6; color: #333; padding: 20px; }
+        .container { max-width: 700px; margin: 30px auto; background: #ffffff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); border-top: 6px solid #ffcb05; }
+        h1 { text-align: center; color: #2c3e50; font-size: 32px; }
+        .subtitle { text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 30px; }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; font-weight: 600; color: #34495e; }
+        input[type="text"], select { width: 100%; padding: 12px; border: 2px solid #ccc; border-radius: 6px; font-size: 16px; }
+        .btn { display: inline-block; width: 100%; background: #4a90e2; color: #fff; padding: 14px; border: none; border-radius: 6px; font-size: 18px; font-weight: bold; cursor: pointer; }
+        .exam-section { display: none; margin-top: 20px; }
+        .question { background: #f9fbfd; padding: 18px; border-left: 5px solid #2980b9; margin-bottom: 20px; border-radius: 0 6px 6px 0; }
+        .options label { font-weight: normal; display: block; margin-bottom: 8px; cursor: pointer; font-size: 16px; }
+        .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #95a5a6; border-top: 1px solid #eee; padding-top: 15px; font-weight: bold; }
+        
+        /* Success & Live Status Screen */
+        .success-screen { display: none; text-align: center; margin-top: 20px; padding: 20px; }
+        .big-msg { font-size: 26px; color: #2c3e50; font-weight: bold; margin-bottom: 15px; }
+        .live-status-box { background: #fff3cd; border: 2px dashed #ffc107; padding: 15px; border-radius: 8px; font-size: 20px; font-weight: bold; color: #856404; margin-bottom: 20px; animation: blink 1.5s infinite; }
+        @keyframes blink { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+        
+        /* Pokemon Card */
+        .pokemon-container { display: none; margin: 25px auto; perspective: 1000px; width: 220px; }
+        .pokemon-card { width: 220px; height: 300px; background: linear-gradient(135px, #ffe066 0%, #f5af19 100%); border: 8px solid #ffcb05; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); padding: 10px; animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        .pokemon-img { width: 100%; height: 160px; background: white; border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 2px solid #3b4cca; }
+        .pokemon-img img { height: 90%; object-fit: contain; }
+        .pokemon-name { font-weight: bold; font-size: 18px; text-align: center; color: #222; margin-top: 10px; text-transform: uppercase; }
+        .pokemon-type { text-align: center; background: #3b4cca; color: white; border-radius: 12px; padding: 2px 10px; font-size: 12px; width: fit-content; margin: 8px auto 0 auto; font-weight: bold; }
+
+        /* Hidden PDF Template */
+        #pdf-template { width: 700px; padding: 40px; background: white; position: absolute; left: -9999px; top: -9999px; color: #000; }
+        .pdf-header { text-align: center; border-bottom: 4px solid #333; padding-bottom: 20px; margin-bottom: 30px; }
+        .pdf-row { margin: 15px 0; font-size: 18px; border-bottom: 1px dashed #ccc; padding-bottom: 8px; }
+        .conn-status { text-align: center; font-weight: bold; margin-bottom: 15px; color: #e67e22; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>SHEJELA EXAM</h1>
+    <div class="subtitle">Automatic Connected Portal</div>
+    
+    <div id="conn-text" class="conn-status">🔄 Shourya Sir ke phone se connect ho raha hai...</div>
+
+    <!-- Entry Form -->
+    <div id="login-form">
+        <div class="form-group">
+            <label for="student-name">Student Full Name:</label>
+            <input type="text" id="student-name" placeholder="Enter your full name" required>
+        </div>
+        <div class="form-group">
+            <label for="student-class">Select Your Class:</label>
+            <select id="student-class" required>
+                <option value="">-- Choose Class --</option>
+                <option value="Class 5">Class 5</option>
+                <option value="Class 6">Class 6</option>
+                <option value="Class 7">Class 7</option>
+            </select>
+        </div>
+        <button type="button" class="btn" id="start-btn" onclick="startExam()" disabled style="background:#bdc3c7;">Waiting for Connection...</button>
+    </div>
+
+    <!-- Exam Form -->
+    <form id="exam-paper" class="exam-section" onsubmit="submitExam(event)">
+        <h3 id="paper-title" style="margin-bottom: 20px; color: #2c3e50;"></h3>
+        <div id="questions-container"></div>
+        <button type="submit" class="btn" style="background: #27ae60;">Submit Exam</button>
+    </form>
+
+    <!-- Success Screen -->
+    <div id="success-screen" class="success-screen">
+        <div class="big-msg">EXAM PORTAL: Aapka exam pura hua hai!</div>
+        
+        <!-- Live Teacher Action Status -->
+        <div id="live-status" class="live-status-box">⏳ Wait karein, Shourya Sir aapka paper check kar rahe hain...</div>
+        
+        <!-- Pokemon Card (Only opens when Shourya sir clicks Pass) -->
+        <div class="pokemon-container" id="poke-card-box">
+            <div class="pokemon-card">
+                <div class="pokemon-img"><img id="poke-pic" src="" alt="Pokemon"></div>
+                <div class="pokemon-name" id="poke-name">Pikachu</div>
+                <div class="pokemon-type" id="poke-type">Electric</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="footer">powered by shourya html</div>
+</div>
+
+<!-- Hidden PDF Template Layout -->
+<div id="pdf-template">
+    <div class="pdf-header">
+        <h1 style="font-size: 36px; margin-bottom: 5px;">SHEJELA EXAM REPORT</h1>
+        <p style="font-size: 16px; color: #555;">Official Student Performance Copy</p>
+    </div>
+    <div class="pdf-row"><strong>Student Name:</strong> <span id="pdf-name"></span></div>
+    <div class="pdf-row"><strong>Class:</strong> <span id="pdf-class"></span></div>
+    <div class="pdf-row"><strong>Total Questions:</strong> 20</div>
+    <div class="pdf-row"><strong>Computer Auto Score:</strong> <span id="pdf-score"></span> / 20</div>
+    <div class="pdf-row"><strong>Final Status by Shourya Sir:</strong> <span id="pdf-status" style="font-weight: bold;"></span></div>
+    <div class="pdf-row"><strong>Submission Date:</strong> <span id="pdf-date"></span></div>
+</div>
+
+<script>
+    const masterQuestionBank = [
+        { q: "What is 5 + 7?", o: ["10", "11", "12", "13"], a: "12" },
+        { q: "Which planet is closest to the Sun?", o: ["Earth", "Mars", "Mercury", "Venus"], a: "Mercury" },
+        { q: "What is the capital of India?", o: ["Mumbai", "Delhi", "Kolkata", "Chennai"], a: "Delhi" },
+        { q: "How many days are there in a leap year?", o: ["365", "366", "364", "368"], a: "366" },
+        { q: "Which animal is known as the King of Jungle?", o: ["Tiger", "Elephant", "Lion", "Leopard"], a: "Lion" },
+        { q: "What is 12 multiplied by 5?", o: ["50", "55", "60", "65"], a: "60" },
+        { q: "Which gas do humans inhale to survive?", o: ["Carbon Dioxide", "Oxygen", "Nitrogen", "Hydrogen"], a: "Oxygen" },
+        { q: "How many consonants are there in English alphabets?", o: ["5", "21", "26", "18"], a: "21" },
+        { q: "Which is the largest ocean on Earth?", o: ["Atlantic Ocean", "Indian Ocean", "Pacific Ocean", "Arctic Ocean"], a: "Pacific Ocean" },
+        { q: "What is the opposite of 'Beautiful'?", o: ["Pretty", "Ugly", "Nice", "Smart"], a: "Ugly" },
+        { q: "How many colors are there in a rainbow?", o: ["6", "7", "8", "9"], a: "7" },
+        { q: "Which festival is known as the festival of lights?", o: ["Holi", "Diwali", "Eid", "Christmas"], a: "Diwali" },
+        { q: "What is the square root of 81?", o: ["7", "8", "9", "10"], a: "9" },
+        { q: "Which is the smallest bird in the world?", o: ["Sparrow", "Pigeon", "Hummingbird", "Crow"], a: "Hummingbird" },
+        { q: "How many hours are there in two days?", o: ["24", "48", "36", "50"], a: "48" },
+        { q: "Which organ pumps blood in human body?", o: ["Brain", "Lungs", "Heart", "Liver"], a: "Heart" },
+        { q: "What is the national fruit of India?", o: ["Apple", "Mango", "Banana", "Grapes"], a: "Mango" },
+        { q: "Which is the tallest animal on Earth?", o: ["Elephant", "Giraffe", "Camel", "Lion"], a: "Giraffe" },
+        { q: "What is 100 divided by 4?", o: ["20", "25", "30", "40"], a: "25" },
+        { q: "How many sides does a triangle have?", o: ["3", "4", "5", "6"], a: "3" }
+    ];
+
+    const pokemons = [
+        { name: "Pikachu", type: "Electric", img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/25.png" },
+        { name: "Charizard", type: "Fire", img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/6.png" },
+        { name: "Blastoise", type: "Water", img: "https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/9.png" }
+    ];
+
+    let peer, conn, currentStudent = "", currentClass = "", chosenQuestions = [], finalScore = 0;
+    const FIX_ADMIN_CODE = "shourya_sir_live_exam";
+
+    window.onload = function() {
+        peer = new Peer();
+        peer.on('open', function() {
+            conn = peer.connect(FIX_ADMIN_CODE);
+            conn.on('open', function() {
+                document.getElementById('conn-text').innerText = "✅ Shourya Sir Se Connected!";
+                document.getElementById('conn-text').style.color = "#27ae60";
+                const btn = document.getElementById('start-btn');
+                btn.disabled = false;
+                btn.style.background = "#4a90e2";
+                btn.innerText = "Start Exam";
+            });
+        });
+
+        // Listen for Admin Pass/Fail signal live!
+        peer.on('connection', function(adminConn) {
+            adminConn.on('data', function(data) {
+                if(data.type === "RESULT_DECISION") {
+                    showFinalVerdict(data.status);
+                }
+            });
+        });
+    };
+
+    function startExam() {
+        currentStudent = document.getElementById('student-name').value.trim();
+        currentClass = document.getElementById('student-class').value;
+        if (!currentStudent || !currentClass) { alert("Sari details bharein!"); return; }
+
+        document.getElementById('login-form').style.display = 'none';
+        document.getElementById('exam-paper').style.display = 'block';
+        document.getElementById('paper-title').innerText = `${currentClass} Exam - ${currentStudent}`;
+        
+        let shuffled = [...masterQuestionBank].sort(() => 0.5 - Math.random());
+        chosenQuestions = shuffled.slice(0, 20);
+
+        const container = document.getElementById('questions-container');
+        container.innerHTML = "";
+        chosenQuestions.forEach((item, index) => {
+            let qHtml = `<div class="question"><p><strong>Q${index + 1}: ${item.q}</strong></p><div class="options">`;
+            item.o.forEach(opt => { qHtml += `<label><input type="radio" name="q_${index}" value="${opt}" required> ${opt}</label>`; });
+            qHtml += `</div></div>`;
+            container.innerHTML += qHtml;
+        });
+    }
+
+    function submitExam(e) {
+        e.preventDefault();
+        finalScore = 0;
+        let examRecord = [];
+
+        chosenQuestions.forEach((item, index) => {
+            const selectedOpt = document.querySelector(`input[name="q_${index}"]:checked`).value;
+            if (selectedOpt === item.a) finalScore++;
+            examRecord.push({ q: item.q, userAns: selectedOpt, correctAns: item.a });
+        });
+
+        // Send data with peer ID so teacher can send back pass/fail decision
+        conn.send({ name: currentStudent, class: currentClass, score: finalScore, answers: examRecord, studentPeerId: peer.id });
+
+        document.getElementById('exam-paper').style.display = 'none';
+        document.getElementById('success-screen').style.display = 'block';
+    }
+
+    function showFinalVerdict(status) {
+        const statusBox = document.getElementById('live-status');
+        statusBox.style.animation = "none";
+        
+        if(status === "PASS") {
+            statusBox.innerHTML = "🎉 Badhai Ho! Shourya Sir ne aapko PASS kar diya hai!";
+            statusBox.style.background = "#d4edda";
+            statusBox.style.color = "#155724";
+            statusBox.style.border = "2px solid #c3e6cb";
+            
+            // Show Reward Card
+            let randPoke = pokemons[Math.floor(Math.random() * pokemons.length)];
+            document.getElementById('poke-pic').src = randPoke.img;
+            document.getElementById('poke-name').innerText = randPoke.name;
+            document.getElementById('poke-type').innerText = randPoke.type;
+            document.getElementById('poke-card-box').style.display = "block";
+        } else {
+            statusBox.innerHTML = "❌ Oops! Shourya Sir ne aapko FAIL kar diya. Agli baar aur mehnat karein!";
+            statusBox.style.background = "#f8d7da";
+            statusBox.style.color = "#721c24";
+            statusBox.style.border = "2px solid #f5c6cb";
+            document.getElementById('poke-card-box').style.display = "none";
+        }
+
+        // Auto Download Sheet with Shourya Sir's live decision
+        downloadPDF(status);
+    }
+
+    function downloadPDF(status) {
+        document.getElementById('pdf-name').innerText = currentStudent;
+        document.getElementById('pdf-class').innerText = currentClass;
+        document.getElementById('pdf-score').innerText = finalScore;
+        document.getElementById('pdf-status').innerText = status;
+        document.getElementById('pdf-status').style.color = (status === "PASS") ? "green" : "red";
+        document.getElementById('pdf-date').innerText = new Date().toLocaleDateString();
+        
+        const element = document.getElementById('pdf-template');
+        html2pdf().set({ margin: 0.5, filename: `${currentStudent}_Official_Result.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } }).from(element).save();
+    }
+</script>
+</body>
+</html>
